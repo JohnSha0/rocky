@@ -537,7 +537,11 @@ class Study:
 
     def save_bookmark(self, stop_after=False):
         from gi.repository import Gtk
-        if self.setup or self.classroom:
+        if self.classroom or self.owner.dialog or self.setup:
+            if self.owner.dialog:
+                self.owner.dialog.present()
+            elif self.setup:
+                self.setup.present()
             return
         s, o = self.state, self.owner
         d = self.setup = Gtk.Dialog(title="Save my stopping point", transient_for=o.window)
@@ -570,7 +574,11 @@ class Study:
 
     def park_side_track(self):
         from gi.repository import Gtk
-        if self.setup or self.classroom:
+        if self.classroom or self.owner.dialog or self.setup:
+            if self.owner.dialog:
+                self.owner.dialog.present()
+            elif self.setup:
+                self.setup.present()
             return
         s, o = self.state, self.owner
         d = self.setup = Gtk.Dialog(title="Park this for later", transient_for=o.window)

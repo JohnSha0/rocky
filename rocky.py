@@ -437,8 +437,13 @@ class Rocky(Gtk.Application):
         if not self.free_roam:
             self.tucked = False
             self.pinned = True
-            self.alert_awake_until = 0.0
+            self.set_standby_opacity(False)
             self.next_wander_at = 0.0
+            if self.standby_edge and self.chat_bounds and self.window is not None:
+                self.alert_awake_until = self.now() + min(4.0, float(self.auto_tuck_sec or 4.0))
+                self.walk_to(self.edge_open_pos(self.chat_bounds), wave=True, allow_unpinned=True)
+            else:
+                self.alert_awake_until = 0.0
             GLib.idle_add(lambda: (self.perch(), False)[1])
         else:
             self.tucked = False
@@ -498,7 +503,20 @@ class Rocky(Gtk.Application):
     def theme_score(self):
         return THEMES[self.theme_name]["score"]
 
+    def present_open_dialog(self):
+        """If any Rocky or Study dialog is already open, focus it and return True."""
+        if self.dialog:
+            self.dialog.present()
+            return True
+        setup = getattr(getattr(self, "study", None), "setup", None)
+        if setup:
+            setup.present()
+            return True
+        return False
+
     def open_rewards(self, *_):
+        if self.present_open_dialog():
+            return
         open_rewards_dialog(self)
 
     def record_win(self, kind="complete", minutes=0, bonus=1):
@@ -555,12 +573,18 @@ class Rocky(Gtk.Application):
         self.scenes.bubble("Time", "\n".join(lines), actions=(("Timer", self.open_focus), ("Plan", self.open_planner)), duration=10)
 
     def open_planner(self, tab_name=None):
+        if self.present_open_dialog():
+            return
         open_timetable_dialog(self, tab_name=tab_name)
 
     def open_settings(self, *_):
+        if self.present_open_dialog():
+            return
         open_settings_dialog(self)
 
     def open_dot(self, *_):
+        if self.present_open_dialog():
+            return
         open_dot_bridge(self)
 
     def load_prefs(self):
@@ -1478,8 +1502,7 @@ class Rocky(Gtk.Application):
         self.update_badge(False)
 
     def open_focus(self, *_):
-        if self.dialog:
-            self.dialog.present()
+        if self.present_open_dialog():
             return
         GLib.idle_add(lambda: (self.action_station(), False)[1])
         d = self.dialog = Gtk.Dialog(title="Rocky · Pomodoro", transient_for=self.window)
@@ -1614,8 +1637,7 @@ class Rocky(Gtk.Application):
         self.reminder_panel("")
 
     def reminder_panel(self, suggestion):
-        if self.dialog:
-            self.dialog.present()
+        if self.present_open_dialog():
             return
         GLib.idle_add(lambda: (self.action_station(),False)[1])
         d = self.dialog = Gtk.Dialog(title="Rocky · Local reminders", transient_for=self.window)
@@ -1711,8 +1733,7 @@ class Rocky(Gtk.Application):
         d.show_all()
 
     def open_parking_lot(self, *_):
-        if self.dialog:
-            self.dialog.present()
+        if self.present_open_dialog():
             return
         GLib.idle_add(lambda: (self.action_station(), False)[1])
         d = self.dialog = Gtk.Dialog(title="Rocky · Parking Lot", transient_for=self.window)
@@ -1806,8 +1827,7 @@ class Rocky(Gtk.Application):
             GLib.idle_add(lambda: (self.perch(), False)[1])
 
     def review(self, chat):
-        if self.dialog:
-            self.dialog.present()
+        if self.present_open_dialog():
             return
         GLib.idle_add(lambda: (self.action_station(), False)[1])
         # Capture is triggered by the click. For other apps use manual paste only.

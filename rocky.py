@@ -570,7 +570,15 @@ class Rocky(Gtk.Application):
             elif nxt_blk:
                 lines.append(f"Next ({format_minutes(nxt_blk['eff_start'])}): {nxt_blk['subject']}")
         self.reveal_for_alert(14)
-        self.scenes.bubble("Time", "\n".join(lines), actions=(("Timer", self.open_focus), ("Plan", self.open_planner)), duration=10)
+        if not snap:
+            actions = (
+                ("Build cap (45m)", lambda *_: self.study.start_quick("Building / tinkering", "", 45, mode="Build")),
+                ("Timer", self.open_focus),
+                ("Plan", self.open_planner),
+            )
+        else:
+            actions = (("Timer", self.open_focus), ("Plan", self.open_planner))
+        self.scenes.bubble("Time", "\n".join(lines), actions=actions, duration=10)
 
     def open_planner(self, tab_name=None):
         if self.present_open_dialog():
@@ -1243,6 +1251,10 @@ class Rocky(Gtk.Application):
             add_item("Resume task" if st.paused else "Pause task", lambda *_: (st.pause(not st.paused, self.now()), self.update_badge()))
             add_item("Task controls…", self.study.open_task_card)
             add_item("End task", self.study.stop)
+            add_sep()
+
+        if self.free_roam:
+            add_item("Roam off (back to right edge)", lambda *_: (setattr(self, "standby_edge", True), self.set_free_roam(False), self.save_prefs()))
             add_sep()
 
         add_item(self.focus_label(), self.open_focus)

@@ -464,8 +464,9 @@ class Rocky(Gtk.Application):
         y = max(by + 16, min(by + bh - H - 16, y))
         return (bx + bw - W - 8, y)
 
-    def reveal_for_alert(self, seconds=18):
+    def reveal_for_alert(self, seconds=18, immediate=False):
         self.alert_awake_until = max(self.alert_awake_until, self.now() + max(6, seconds))
+        was_tucked = self.tucked
         self.tucked = False
         self.set_standby_opacity(False)
         if self.window is not None and self.follow_workspaces:
@@ -474,7 +475,13 @@ class Rocky(Gtk.Application):
             if not self.window.get_visible():
                 self.window.show_all()
             if self.chat_bounds and self.standby_edge and not self.free_roam:
-                self.walk_to(self.edge_open_pos(self.chat_bounds), wave=False)
+                dest = self.edge_open_pos(self.chat_bounds)
+                if immediate or was_tucked or (self.previous_pos and self.previous_pos[0] > dest[0]):
+                    # Ensure Rocky & any cameo/bubble appear fully on-screen immediately.
+                    self.walk = None
+                    self.set_position(dest)
+                else:
+                    self.walk_to(dest, wave=False, allow_unpinned=True)
 
     def _roll_stats_day(self):
         today = datetime.now().date().isoformat()
@@ -1055,7 +1062,7 @@ class Rocky(Gtk.Application):
         if self.hidden_for_fullscreen:
             self.hidden_for_fullscreen = False
             self.window.show_all()
-        if fullscreen and self.fullscreen_mode == "edge":
+        if fullscreen and self.fullscreen_mode == "edge" and not self.free_roam:
             geo = geometry(target) if target else None
             if geo:
                 x, y, width, _ = geo
@@ -1197,41 +1204,30 @@ class Rocky(Gtk.Application):
         self.menu_open = True
         menu.connect("hide", self.menu_closed)
 
-        def add_item(label, fn, sensitive=True):
+        def add_item(label, fn, sensitive=True, container=menu):
             it = Gtk.MenuItem(label=label)
             it.set_sensitive(sensitive)
             it.connect("activate", fn)
-            menu.append(it)
+            container.append(it)
 
-        def add_sep():
-            menu.append(Gtk.SeparatorMenuItem())
+        def add_sep(container=menu):
+            container.append(Gtk.SeparatorMenuItem())
 
-        # Active task / timer controls right at the top
+        # Active task controls right at the top when running/paused
         if self.study.state.active:
             st = self.study.state
             add_item("Resume task" if st.paused else "Pause task", lambda *_: (st.pause(not st.paused, self.now()), self.update_badge()))
             add_item("Task controls…", self.study.open_task_card)
             add_item("End task", self.study.stop)
             add_sep()
+
         add_item(self.focus_label(), self.open_focus)
         if self.pomo.status in {"running", "paused"}:
             add_item("Resume Pomodoro" if self.pomo.status == "paused" else "Pause Pomodoro", lambda *_: self.toggle_timer())
         add_item("Quick 5-min start", self.start_five_min)
         add_item("Start Build cap (45m)", lambda *_: self.study.start_quick("Building / tinkering", "", 45, mode="Build"))
-        add_item("Time now", self.show_time_popup)
-        add_item("Ask Dot for help…", self.open_dot)
-        add_item("Help with selected chat text…", lambda *_: self.review(chat))
-
-        add_sep()
         add_item("Focus / Build / Class…", self.study.open_setup)
-        tt_count = len([b for b in self.timetable.today_blocks() if b["status"] == "open"])
-        add_item(f"Daily planner ({tt_count} left)…" if tt_count else "Daily planner…", lambda *_: self.open_planner())
-        lot_count = len(self.parking)
-        add_item(f"Notes / Parking lot ({lot_count})…" if lot_count else "Notes / Parking lot…", self.open_parking_lot)
-        factor, unit = self.theme_score()
-        add_item(f"Spend points ({self.points_balance * factor} {unit})…", self.open_rewards)
-        add_item("Reminders…", self.open_reminders)
-        add_item("Copy current task", self.copy_step, sensitive=bool(self.active_task()))
+        add_item("Time now", self.show_time_popup)
 
         # Optional user customizations (loaded from ~/.config/rocky-desktop/custom/)
         custom_entries = []
@@ -1246,13 +1242,34 @@ class Rocky(Gtk.Application):
                 add_item(lbl, cb)
 
         add_sep()
+        tools_item = Gtk.MenuItem(label="Tools")
+        tools_sub = Gtk.Menu()
+        tools_item.set_submenu(tools_sub)
+        add_item("Ask Dot for help…", self.open_dot, container=tools_sub)
+        add_item("Help with selected chat text…", lambda *_: self.review(chat), container=tools_sub)
+        tt_count = len([b for b in self.timetable.today_blocks() if b["status"] == "open"])
+        add_item(f"Daily planner ({tt_count} left)…" if tt_count else "Daily planner…", lambda *_: self.open_planner(), container=tools_sub)
+        lot_count = len(self.parking)
+        add_item(f"Notes / Parking lot ({lot_count})…" if lot_count else "Notes / Parking lot…", self.open_parking_lot, container=tools_sub)
+        add_item("Reminders…", self.open_reminders, container=tools_sub)
+        factor, unit = self.theme_score()
+        add_item(f"Spend points ({self.points_balance * factor} {unit})…", self.open_rewards, container=tools_sub)
+        add_item("Copy current task", self.copy_step, sensitive=bool(self.active_task()), container=tools_sub)
+        add_item("Focus checkpoint…", self.scenes.open_focus, container=tools_sub)
+        menu.append(tools_item)
+
+        rocky_item = Gtk.MenuItem(label="Cameos & Position")
+        rocky_sub = Gtk.Menu()
+        rocky_item.set_submenu(rocky_sub)
         if self.free_roam:
-            add_item("Tuck to right edge (Standby)", lambda *_: (setattr(self, "standby_edge", True), self.set_free_roam(False), self.save_prefs()))
+            add_item("Tuck to right edge (Standby)", lambda *_: (setattr(self, "standby_edge", True), self.set_free_roam(False), self.save_prefs()), container=rocky_sub)
         else:
-            add_item("Let Rocky roam near windows", lambda *_: self.set_free_roam(True))
+            add_item("Let Rocky roam near windows", lambda *_: self.set_free_roam(True), container=rocky_sub)
+        add_item("Timer status", self.scenes.status, container=rocky_sub)
+        self.scenes.menu_items(rocky_sub, include_extras=False)
+        menu.append(rocky_item)
+
         add_item("Settings & Customize…", self.open_settings)
-        self.scenes.menu_items(menu)
-        add_sep()
         add_item("Quit Rocky", lambda *_: self.quit())
         menu.show_all()
         menu.popup_at_pointer(e)

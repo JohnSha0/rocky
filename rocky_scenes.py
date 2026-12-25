@@ -204,7 +204,7 @@ class Scenes:
         if not self.sound:
             self.owner.stop_rocky_cue()
 
-    def menu_items(self, menu):
+    def menu_items(self, menu, include_extras=True):
         from gi.repository import Gtk
         def action(name, fn, container=menu):
             item = Gtk.MenuItem(label=name)
@@ -221,8 +221,9 @@ class Scenes:
         for key, data in self.cameos.items():
             action(data["name"], lambda *_args, k=key: self.preview(k), sub)
         menu.append(characters)
-        action("Ask Rocky for timer status", self.status)
-        action("Set a focus checkpoint…", self.open_focus)
+        if include_extras:
+            action("Ask Rocky for timer status", self.status)
+            action("Set a focus checkpoint…", self.open_focus)
         toggle("Playful cameos & animated bubbles", self.playful, self.set_playful)
         toggle("Rocky sound effects (not Pomodoro)", self.sound, self.set_sound)
 
@@ -364,7 +365,7 @@ class Scenes:
         if not self.allowed():
             return False
         if hasattr(self.owner, "reveal_for_alert"):
-            self.owner.reveal_for_alert()
+            self.owner.reveal_for_alert(seconds=max(12, duration), immediate=True)
         self.close()
         win = self.window = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
         win.connect("destroy", self.destroyed)

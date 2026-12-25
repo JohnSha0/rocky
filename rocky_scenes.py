@@ -132,9 +132,9 @@ class Scenes:
     def scratch(self, items):
         self.owner.parking = list(items)
 
-    def allowed(self):
+    def allowed(self, allow_classroom=False):
         return (self.owner.window is not None and not self.owner.hidden_for_fullscreen
-                and not bool(getattr(getattr(self.owner, "study", None), "classroom", False)))
+                and (allow_classroom or not bool(getattr(getattr(self.owner, "study", None), "classroom", False))))
 
     def cancel_source(self, name):
         from gi.repository import GLib
@@ -360,9 +360,9 @@ class Scenes:
             return False
         GLib.idle_add(show)
 
-    def bubble(self, title, message, key=None, effect=None, actions=(), cue=None, duration=8):
+    def bubble(self, title, message, key=None, effect=None, actions=(), cue=None, duration=8, allow_classroom=False):
         from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
-        if not self.allowed():
+        if not self.allowed(allow_classroom=allow_classroom):
             return False
         if hasattr(self.owner, "reveal_for_alert"):
             self.owner.reveal_for_alert(seconds=max(12, duration), immediate=True)

@@ -578,7 +578,7 @@ class Rocky(Gtk.Application):
             )
         else:
             actions = (("Timer", self.open_focus), ("Plan", self.open_planner))
-        self.scenes.bubble("Time", "\n".join(lines), actions=actions, duration=10)
+        self.scenes.bubble("Time", "\n".join(lines), actions=actions, duration=10, allow_classroom=True)
 
     def open_planner(self, tab_name=None):
         if self.present_open_dialog():
@@ -1445,13 +1445,15 @@ class Rocky(Gtk.Application):
         return True
 
     def tick_timetable(self):
-        if self.hidden_for_fullscreen or self.study.classroom or self.dialog or self.menu_open:
+        if self.hidden_for_fullscreen or self.dialog or getattr(self.study, "setup", None) or self.menu_open:
             return True
         now_m = self.now()
-        # Periodic gentle clock popup so time doesn't slip by unnoticed
-        if self.time_popup_min > 0 and self.next_time_popup and now_m >= self.next_time_popup:
+        # Periodic gentle clock popup across all modes (Focus, Study, Build, Class, or idle)
+        if not self.study.nudge and self.time_popup_min > 0 and self.next_time_popup and now_m >= self.next_time_popup:
             self.next_time_popup = now_m + self.time_popup_min * 60
             self.show_time_popup()
+            return True
+        if self.study.classroom:
             return True
         if self.study.state.active or (self.pomo.status == "running"):
             return True

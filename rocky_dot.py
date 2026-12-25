@@ -250,7 +250,9 @@ def open_dot_bridge(owner) -> None:
     preview_lbl = Gtk.Label(label="Nothing pasted yet.", xalign=0, wrap=True)
     use_box.pack_start(preview_lbl, False, False, 0)
 
-    apply_row = Gtk.Box(spacing=6)
+    apply_row = Gtk.FlowBox()
+    apply_row.set_selection_mode(Gtk.SelectionMode.NONE)
+    apply_row.set_max_children_per_line(3)
     btn_steps = Gtk.Button(label="Use first step")
     btn_park = Gtk.Button(label="Save steps to Notes")
     btn_rem = Gtk.Button(label="Add reminders")
@@ -258,7 +260,7 @@ def open_dot_bridge(owner) -> None:
     btn_pin = Gtk.Button(label="Pop up as tip")
     for b in (btn_steps, btn_park, btn_rem, btn_slots, btn_pin):
         b.set_sensitive(False)
-        apply_row.pack_start(b, False, False, 0)
+        apply_row.add(b)
     use_box.pack_start(apply_row, False, False, 0)
 
     use_status = Gtk.Label(xalign=0, wrap=True)

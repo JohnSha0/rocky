@@ -148,8 +148,16 @@ class Session:
 
     def progress_info(self, now):
         """Return (label, fraction_remaining, is_overrun, status_text) or None."""
-        if not self.active or self.paused:
+        if not self.active:
             return None
+        if self.paused:
+            if self.mode == "Class":
+                rem = max(0, int(round(self.class_every)))
+                return (f"PAUSE {rem//60:02d}:{rem%60:02d}", 1.0, False, f"Paused · Class timer")
+            rem = max(0.0, self.planned - self.elapsed)
+            frac = max(0.0, min(1.0, rem / max(1, self.planned)))
+            sec = int(rem)
+            return (f"PAUSE {sec//60:02d}:{sec%60:02d}", frac, False, f"Paused · {self.task or self.mode}")
         if self.detour_until and now < self.detour_until:
             left = max(0, int(round(self.detour_until - now)))
             frac = max(0.0, min(1.0, (self.detour_until - now) / max(1, self.detour_total)))
@@ -600,9 +608,102 @@ class Study:
         d.connect("response", done)
         d.show_all()
 
+    def open_task_card(self, *_):
+        """Compact live control card for an active Study / Build / Class task (instant Pause/Resume)."""
+        from gi.repository import GLib, Gtk
+        o, s = self.owner, self.state
+        if not s.active:
+            self.open_setup()
+            return
+        if o.dialog:
+            o.dialog.present()
+            return
+        if self.setup:
+            self.setup.present()
+            return
+        d = o.dialog = Gtk.Dialog(title=f"Rocky · {s.mode} Task", transient_for=o.window)
+        d.set_position(Gtk.WindowPosition.CENTER)
+        d.set_default_size(430, 235)
+        d.add_button("Close", Gtk.ResponseType.CLOSE)
+
+        box = d.get_content_area()
+        box.set_border_width(14)
+        box.set_spacing(10)
+
+        head = Gtk.Label(xalign=0, wrap=True, max_width_chars=44)
+        box.pack_start(head, False, False, 0)
+
+        step_lbl = Gtk.Label(xalign=0, wrap=True, max_width_chars=48)
+        box.pack_start(step_lbl, False, False, 0)
+
+        row = Gtk.Box(spacing=8)
+        pause_btn = Gtk.Button(label="Resume" if s.paused else "Pause")
+        plus5_btn = Gtk.Button(label="+5 min")
+        park_btn = Gtk.Button(label="Park note")
+        done_btn = Gtk.Button(label="Mark done")
+        end_btn = Gtk.Button(label="End")
+        edit_btn = Gtk.Button(label="Edit…")
+        for b in (pause_btn, plus5_btn, park_btn, done_btn, end_btn, edit_btn):
+            row.pack_start(b, False, False, 0)
+        box.pack_start(row, False, False, 0)
+
+        def refresh():
+            if not s.active:
+                return False
+            snap = s.progress_info(o.now())
+            clock_txt = snap[0] if snap else "00:00"
+            state_txt = "Paused" if s.paused else ("On break" if s.on_break else "Running")
+            title_esc = GLib.markup_escape_text(s.task or f"{s.mode} session")
+            head.set_markup(f"<b>{s.mode}</b> · {state_txt}   <span size='x-large'><b>{GLib.markup_escape_text(clock_txt)}</b></span>\n{title_esc}")
+            if s.step:
+                step_lbl.set_text(f"Next step: {s.step}")
+            elif s.stop_for:
+                step_lbl.set_text(f"Stopping for: {s.stop_for}")
+            else:
+                step_lbl.set_text("")
+            pause_btn.set_label("Resume" if s.paused else "Pause")
+            return True
+
+        refresh()
+        timer_id = [GLib.timeout_add(500, refresh)]
+
+        def close_card():
+            if timer_id[0]:
+                GLib.source_remove(timer_id[0])
+                timer_id[0] = 0
+            if o.dialog is d:
+                o.dialog = None
+            d.destroy()
+
+        pause_btn.connect("clicked", lambda *_: (s.pause(not s.paused, o.now()), o.update_badge(), refresh()))
+        plus5_btn.connect("clicked", lambda *_: (setattr(s, "planned", s.planned + 300), setattr(s, "overrun_at", max(s.overrun_at, s.elapsed) + 300), o.update_badge(), refresh()))
+        park_btn.connect("clicked", lambda *_: (close_card(), self.park_side_track()))
+        def finish_task(*_):
+            bid = getattr(o, "active_timetable_block", None)
+            if bid and hasattr(o, "timetable"):
+                o.timetable.mark_done(bid, max(1, int(round(s.elapsed / 60))))
+                o.active_timetable_block = None
+            cb = getattr(o, "active_plugin_on_done", None)
+            if callable(cb):
+                cb()
+                o.active_plugin_on_done = None
+            if hasattr(o, "record_win"):
+                o.record_win("complete", max(1, int(round(s.elapsed / 60))))
+            self.stop()
+            close_card()
+        done_btn.connect("clicked", finish_task)
+        end_btn.connect("clicked", lambda *_: (self.stop(), close_card()))
+        edit_btn.connect("clicked", lambda *_: (close_card(), self.open_setup()))
+
+        d.connect("response", lambda *_: (close_card(), o.restore_perch()))
+        d.show_all()
+
     def open_setup(self, *_):
         from gi.repository import GLib, Gtk
         o, s = self.owner, self.state
+        if o.dialog:
+            o.dialog.present()
+            return
         if self.setup:
             self.setup.present()
             return
@@ -610,15 +711,14 @@ class Study:
         s.respond("skip", o.now())
         active = s.active
         app = "" if self.classroom else window_app(self.run)[0]
-        d = self.setup = Gtk.Dialog(title="Study / Class session", transient_for=o.window)
+        d = self.setup = Gtk.Dialog(title="Focus / Build / Class", transient_for=o.window)
+        d.set_default_size(460, 340)
         d.add_button("Close", Gtk.ResponseType.CLOSE)
         if active:
-            d.add_button("End session", Gtk.ResponseType.REJECT)
-            if not self.classroom:
-                d.add_button("Parking lot", Gtk.ResponseType.HELP)
+            d.add_button("End", Gtk.ResponseType.REJECT)
             d.add_button("Resume" if s.paused or s.on_break else "Pause", Gtk.ResponseType.APPLY)
         d.add_button("Just 5 min", 5)
-        d.add_button("Apply and restart" if active else "Start session", Gtk.ResponseType.OK)
+        d.add_button("Apply" if active else "Start", Gtk.ResponseType.OK)
         box = d.get_content_area()
         box.set_spacing(8)
         box.set_border_width(12)
@@ -664,8 +764,11 @@ class Study:
             mode.append_text(name)
         mode.set_active(2 if self.classroom else (1 if s.active and s.mode == "Build" else 0))
         box.add(mode)
+        stack = Gtk.Stack()
+        stack.set_vhomogeneous(False)
+        box.add(stack)
         build_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.add(build_box)
+        stack.add_named(build_box, "Build / Tinker")
         build_task = Gtk.Entry(placeholder_text="What are you building or tinkering on?", max_length=240)
         build_task.set_text(s.task if active and s.mode == "Build" else "")
         build_stop_for = Gtk.Entry(placeholder_text="Why stop? (e.g., Dinner, Sleep, Study)", max_length=120)
@@ -690,7 +793,7 @@ class Study:
             xalign=0, wrap=True, max_width_chars=54,
         ))
         study_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.add(study_box)
+        stack.add_named(study_box, "Study")
         task = Gtk.Entry(placeholder_text="What are you working on? (optional)", max_length=240)
         task.set_text(s.task if active else o.focus_task[:240])
         step = Gtk.Entry(placeholder_text="First small step (optional)", max_length=240)
@@ -731,17 +834,15 @@ class Study:
         plan.connect("value-changed", lambda *_: review_intent(apply_time=False))
         review_intent()
         class_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        box.add(class_box)
+        stack.add_named(class_box, "Class")
         interval = amount(class_box, "Minutes between quiet check-ins", 5, 60, s.class_every/60 or 15)
-        status = Gtk.Label(wrap=True, max_width_chars=54, xalign=0)
+        status = Gtk.Label(wrap=True, max_width_chars=52, xalign=0)
         box.add(status)
         def mode_changed(*_):
             txt = mode.get_active_text()
+            stack.set_visible_child_name(txt)
             in_class = txt == "Class"
             in_build = txt == "Build / Tinker"
-            study_box.set_visible(not in_class and not in_build)
-            build_box.set_visible(in_build)
-            class_box.set_visible(in_class)
             if in_class:
                 status.set_text("Quiet timer only. Rocky doesn’t try to infer whether you’re following class.")
             elif in_build:

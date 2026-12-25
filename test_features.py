@@ -100,6 +100,13 @@ assert bs.sample(250, "code") == "build_stop"
 bs.respond("timeout", 250)
 assert bs.over_checks == 1 and bs.overrun_missed is True and bs.overrun_at == bs.elapsed + 300
 
+# 3c. Pausing a Study/Build task keeps PAUSE badge visible
+bs.pause(True, 260)
+p_info = bs.progress_info(265)
+assert p_info is not None and p_info[0].startswith("PAUSE ") and "Paused" in p_info[3], p_info
+bs.pause(False, 270)
+assert bs.progress_info(270)[0].startswith("BLD ") or bs.progress_info(270)[0].startswith("+")
+
 # 4. Reminder forgiving parser
 base = datetime(2026, 12, 24, 14, 0)
 assert int(rocky.parse_reminder_time("15m", base) - base.timestamp()) == 900

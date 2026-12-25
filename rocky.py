@@ -1086,21 +1086,26 @@ class Rocky(Gtk.Application):
 
         # Free-roam mode (user dragged Rocky somewhere): stay out and occasionally wander playfully.
         if self.free_roam:
+            if self.previous_pos is None:
+                self.set_position(self.edge_open_pos(self.chat_bounds))
             self._wander_step(now)
             self.last_target = target
             return True
 
         # Quiet right-edge standby mode: tuck away when idle, slide out for alerts or hover.
         if self.standby_edge:
+            if self.previous_pos is None:
+                # Never leave Rocky sitting at (0, 0) on first map.
+                self.set_position(self.edge_open_pos(self.chat_bounds))
             active_bubble = bool(self.scenes.window or self.study.nudge)
             keep_awake = (
                 active_bubble
                 or self.hover_active
                 or now < self.alert_awake_until
-                or bool(self.badge_showing and self.pomo.status == "running")
+                or bool(self.badge_showing and (self.pomo.status == "running" or (self.study.state.active and not self.study.state.paused)))
             )
             if keep_awake:
-                if self.tucked or self.previous_pos is None:
+                if self.tucked:
                     self.tucked = False
                     self.set_standby_opacity(False)
                     self.walk_to(self.edge_open_pos(self.chat_bounds), wave=False, allow_unpinned=True)
@@ -1173,12 +1178,16 @@ class Rocky(Gtk.Application):
         self.drag = None
         if not self.dragging:
             if self.badge_showing and 7 <= e.x <= 109 and e.y >= 105:
-                if self.badge_on:
+                if self.study.state.active and not (self.badge_on and self.pomo.status == "running"):
+                    self.study.open_task_card()
+                elif self.badge_on:
                     self.open_focus()
-                elif self.study.state.active:
-                    self.study.open_setup()
                 else:
                     self.scenes.open_focus()
+            elif self.study.state.active and chat is None:
+                self.study.open_task_card()
+            elif self.badge_on and chat is None:
+                self.open_focus()
             else:
                 self.review(chat)
         return True
@@ -1197,8 +1206,16 @@ class Rocky(Gtk.Application):
         def add_sep():
             menu.append(Gtk.SeparatorMenuItem())
 
-        # Quick everyday controls
+        # Active task / timer controls right at the top
+        if self.study.state.active:
+            st = self.study.state
+            add_item("Resume task" if st.paused else "Pause task", lambda *_: (st.pause(not st.paused, self.now()), self.update_badge()))
+            add_item("Task controls…", self.study.open_task_card)
+            add_item("End task", self.study.stop)
+            add_sep()
         add_item(self.focus_label(), self.open_focus)
+        if self.pomo.status in {"running", "paused"}:
+            add_item("Resume Pomodoro" if self.pomo.status == "paused" else "Pause Pomodoro", lambda *_: self.toggle_timer())
         add_item("Quick 5-min start", self.start_five_min)
         add_item("Start Build cap (45m)", lambda *_: self.study.start_quick("Building / tinkering", "", 45, mode="Build"))
         add_item("Time now", self.show_time_popup)

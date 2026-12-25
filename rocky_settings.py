@@ -16,7 +16,7 @@ def open_settings_dialog(owner) -> None:
     GLib.idle_add(lambda: (owner.action_station(), False)[1])
     d = owner.dialog = Gtk.Dialog(title="Rocky · Settings & Customize", transient_for=owner.window)
     d.set_position(Gtk.WindowPosition.CENTER)
-    d.set_default_size(560, 460)
+    d.set_default_size(520, 440)
     d.add_button("Done", Gtk.ResponseType.CLOSE)
 
     root = d.get_content_area()
@@ -47,7 +47,7 @@ def open_settings_dialog(owner) -> None:
     row_t.pack_start(theme_combo, False, False, 0)
     look.pack_start(row_t, False, False, 0)
 
-    chk_edge = Gtk.CheckButton(label="Tuck quietly to the right edge when idle (Standby mode)")
+    chk_edge = Gtk.CheckButton(label="Tuck quietly to right edge when idle")
     chk_edge.set_active(owner.standby_edge)
     chk_edge.connect("toggled", lambda w: (setattr(owner, "standby_edge", w.get_active()), owner.set_free_roam(not w.get_active()), persist()))
     look.pack_start(chk_edge, False, False, 0)
@@ -60,7 +60,7 @@ def open_settings_dialog(owner) -> None:
     tuck_row.pack_start(tuck_spin, False, False, 0)
     look.pack_start(tuck_row, False, False, 0)
 
-    chk_ws = Gtk.CheckButton(label="Follow me across workspaces (so alerts always reach me)")
+    chk_ws = Gtk.CheckButton(label="Follow me across workspaces")
     chk_ws.set_active(owner.follow_workspaces)
     chk_ws.connect("toggled", lambda w: (setattr(owner, "follow_workspaces", w.get_active()), persist()))
     look.pack_start(chk_ws, False, False, 0)
@@ -79,12 +79,12 @@ def open_settings_dialog(owner) -> None:
     fs_row.pack_start(fs_combo, False, False, 0)
     look.pack_start(fs_row, False, False, 0)
 
-    chk_wander = Gtk.CheckButton(label="When dragged free, playfully wander near my active window")
+    chk_wander = Gtk.CheckButton(label="Playfully wander near windows when dragged free")
     chk_wander.set_active(owner.wander_enabled)
     chk_wander.connect("toggled", lambda w: (setattr(owner, "wander_enabled", w.get_active()), persist()))
     look.pack_start(chk_wander, False, False, 0)
 
-    chk_calm = Gtk.CheckButton(label="Stay calm during active focus (don't wave on alt-tab)")
+    chk_calm = Gtk.CheckButton(label="Stay calm during active focus (no wave on alt-tab)")
     chk_calm.set_active(owner.calm_focus)
     chk_calm.connect("toggled", lambda w: (setattr(owner, "calm_focus", w.get_active()), persist()))
     look.pack_start(chk_calm, False, False, 0)

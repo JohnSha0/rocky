@@ -1,0 +1,153 @@
+{
+  "percy": {
+    "name": "Percy Jackson",
+    "effect": "water",
+    "sound": "splash.wav",
+    "hello": [
+      "Hey, hero. Pick one thing and ride that wave."
+    ],
+    "refocus": [
+      "Lost the current? No problem. What was your next move?"
+    ],
+    "hyperfocus": [
+      "Even demigods come up for air. Save your spot?"
+    ],
+    "portrait": {
+      "file": "picked-stickers.png",
+      "rect": [
+        153,
+        113,
+        578,
+        573
+      ]
+    }
+  },
+  "harry": {
+    "name": "Harry Potter",
+    "effect": "wand",
+    "sound": "swish.wav",
+    "hello": [
+      "Right. One small spell at a time."
+    ],
+    "refocus": [
+      "What were we about to do? One line is plenty."
+    ],
+    "hyperfocus": [
+      "You found your rhythm. Mark the page before you step away."
+    ]
+  },
+  "hermione": {
+    "name": "Hermione Granger",
+    "effect": "sparkle",
+    "sound": "swish.wav",
+    "hello": [
+      "Let’s make a plan you can actually finish."
+    ],
+    "refocus": [
+      "Pick the smallest action you can do next."
+    ],
+    "hyperfocus": [
+      "A bookmark will hold your place. Want a little break?"
+    ]
+  },
+  "ron": {
+    "name": "Ron Weasley",
+    "effect": "ember_wand",
+    "sound": "swish.wav",
+    "hello": [
+      "You handle the task. I’ll handle imaginary snacks."
+    ],
+    "refocus": [
+      "Let’s just do the first bit. The rest can wait."
+    ],
+    "hyperfocus": [
+      "Break? I was hoping someone would suggest it."
+    ]
+  },
+  "thalia": {
+    "name": "Thalia Grace",
+    "effect": "lightning",
+    "sound": "zap.wav",
+    "portrait": {
+      "file": "picked-stickers.png",
+      "rect": [
+        819,
+        87,
+        865,
+        784
+      ]
+    },
+    "hello": [
+      "One brave step. You don't need a thunderstorm."
+    ],
+    "refocus": [
+      "What's the next move? Just name it."
+    ],
+    "hyperfocus": [
+      "Even lightning takes a moment to reset."
+    ]
+  },
+  "annabeth": {
+    "name": "Annabeth Chase",
+    "effect": "compass",
+    "sound": null,
+    "portrait": {
+      "file": "matching-stickers.png",
+      "rect": [
+        192,
+        43,
+        620,
+        673
+      ]
+    },
+    "hello": [
+      "Start with a plan small enough to do."
+    ],
+    "refocus": [
+      "Pick one next move. You can map the rest later."
+    ],
+    "hyperfocus": [
+      "Mark where you stopped. The plan will still be here."
+    ]
+  },
+  "grover": {
+    "name": "Grover Underwood",
+    "effect": "leaf",
+    "sound": null,
+    "portrait": {
+      "file": "matching-stickers.png",
+      "rect": [
+        1323,
+        33,
+        685,
+        653
+      ]
+    },
+    "hello": [
+      "One small step is still progress."
+    ],
+    "refocus": [
+      "Let's find the trail again. What comes first?"
+    ],
+    "hyperfocus": [
+      "Save your spot. A little stretch might feel good."
+    ]
+  },
+  "athena": {
+    "name": "Athena",
+    "effect": "owl",
+    "sound": null,
+    "hello": [
+      "Choose one outcome. The rest can wait."
+    ],
+    "portrait": {
+      "file": "Athena.png",
+      "rect": [
+        0,
+        0,
+        512,
+        512
+      ]
+    }
+  }
+}

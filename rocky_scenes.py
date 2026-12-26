@@ -133,7 +133,7 @@ class Scenes:
         self.owner.parking = list(items)
 
     def allowed(self, allow_classroom=False):
-        return (self.owner.window is not None and not self.owner.hidden_for_fullscreen
+        return (self.owner.window is not None and not getattr(self.owner, "is_hidden", self.owner.hidden_for_fullscreen)
                 and (allow_classroom or not bool(getattr(getattr(self.owner, "study", None), "classroom", False))))
 
     def cancel_source(self, name):

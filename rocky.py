@@ -365,6 +365,9 @@ class Rocky(Gtk.Application):
         self.theme_name = "Camp Half-Blood"
         self.follow_all = True
         self.hidden_for_fullscreen = False
+        self.user_hidden = False
+        self.user_hidden_until = 0.0
+        self.tray_icon = None
         self.notify_phase = False
         self.chime_phase = False
         self.sound_process = None
@@ -469,7 +472,65 @@ class Rocky(Gtk.Application):
         y = max(by + 16, min(by + bh - H - 16, y))
         return (bx + bw - W - 8, y)
 
+    @property
+    def is_hidden(self):
+        return self.hidden_for_fullscreen or self.user_hidden
+
+    def _ensure_tray_icon(self):
+        if self.tray_icon is not None:
+            self.tray_icon.set_visible(True)
+            return
+        icon_file = Path(__file__).with_name("rocky-icon.png")
+        if icon_file.is_file():
+            icon = Gtk.StatusIcon.new_from_file(str(icon_file))
+        else:
+            icon = Gtk.StatusIcon.new_from_icon_name("face-smile")
+        icon.set_tooltip_text("Rocky is hidden · Click to bring Rocky back")
+        icon.connect("activate", lambda *_: self.unhide_rocky())
+
+        def on_tray_menu(status_icon, button, activate_time):
+            m = Gtk.Menu()
+            show_it = Gtk.MenuItem(label="Show Rocky")
+            show_it.connect("activate", lambda *_: self.unhide_rocky())
+            m.append(show_it)
+            quit_it = Gtk.MenuItem(label="Quit Rocky")
+            quit_it.connect("activate", lambda *_: self.quit())
+            m.append(quit_it)
+            m.show_all()
+            m.popup(None, None, Gtk.StatusIcon.position_menu, status_icon, button, activate_time)
+
+        icon.connect("popup-menu", on_tray_menu)
+        icon.set_visible(True)
+        self.tray_icon = icon
+
+    def hide_rocky(self, minutes=0):
+        self.user_hidden = True
+        self.user_hidden_until = (self.now() + minutes * 60) if minutes > 0 else 0.0
+        self.stop_rocky_cue()
+        self.scenes.close()
+        self.study.close_nudge()
+        self.walk = self.gesture = None
+        if self.window is not None:
+            self.window.hide()
+        self._ensure_tray_icon()
+        if minutes > 0:
+            self.tray_icon.set_tooltip_text(f"Rocky is hidden ({minutes}m) · Click to show now")
+        else:
+            self.tray_icon.set_tooltip_text("Rocky is hidden · Click to show Rocky")
+
+    def unhide_rocky(self, *_):
+        self.user_hidden = False
+        self.user_hidden_until = 0.0
+        if self.tray_icon is not None:
+            self.tray_icon.set_visible(False)
+        if self.window is not None and not self.hidden_for_fullscreen:
+            self.window.show_all()
+            self.reveal_for_alert(12, immediate=True)
+            self.say_hi()
+
     def reveal_for_alert(self, seconds=18, immediate=False):
+        if self.user_hidden:
+            return
         self.alert_awake_until = max(self.alert_awake_until, self.now() + max(6, seconds))
         was_tucked = self.tucked
         self.tucked = False
@@ -1074,6 +1135,11 @@ class Rocky(Gtk.Application):
         self.next_wander_at = now + 65.0
 
     def perch(self):
+        if self.user_hidden:
+            if self.user_hidden_until and self.now() >= self.user_hidden_until:
+                self.unhide_rocky()
+            else:
+                return True
         if self.drag or self.dialog or self.menu_open:
             return True
         display = self.window.get_display()
@@ -1306,6 +1372,13 @@ class Rocky(Gtk.Application):
         menu.append(rocky_item)
 
         add_item("Settings & Customize…", self.open_settings)
+        hide_item = Gtk.MenuItem(label="Hide Rocky")
+        hide_sub = Gtk.Menu()
+        hide_item.set_submenu(hide_sub)
+        add_item("Hide now (click tray icon to show)", lambda *_: self.hide_rocky(0), container=hide_sub)
+        add_item("Hide for 30 min", lambda *_: self.hide_rocky(30), container=hide_sub)
+        add_item("Hide for 1 hour", lambda *_: self.hide_rocky(60), container=hide_sub)
+        menu.append(hide_item)
         add_item("Quit Rocky", lambda *_: self.quit())
         menu.show_all()
         menu.popup_at_pointer(e)
@@ -1445,7 +1518,7 @@ class Rocky(Gtk.Application):
         return True
 
     def tick_timetable(self):
-        if self.hidden_for_fullscreen or self.dialog or getattr(self.study, "setup", None) or self.menu_open:
+        if self.is_hidden or self.dialog or getattr(self.study, "setup", None) or self.menu_open:
             return True
         now_m = self.now()
         # Periodic gentle clock popup across all modes (Focus, Study, Build, Class, or idle)

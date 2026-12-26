@@ -392,7 +392,7 @@ class Study:
                 o.add_build_seconds(1.0)
         hush = (
             (full and getattr(o, "fullscreen_mode", "edge") == "hide")
-            or o.hidden_for_fullscreen
+            or getattr(o, "is_hidden", o.hidden_for_fullscreen)
             or bool(o.dialog or o.menu_open or self.setup or self.handoff)
         )
         now = o.now()
